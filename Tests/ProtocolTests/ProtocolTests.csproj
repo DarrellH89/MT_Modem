@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Console tests for the transfer protocols and the H19 emulator core (no UI). Run: dotnet run -c Release -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Transfer\TransferCommon.cs" Link="Src\TransferCommon.cs" />
+    <Compile Include="..\..\Transfer\XYModem.cs" Link="Src\XYModem.cs" />
+    <Compile Include="..\..\Transfer\ZModem.cs" Link="Src\ZModem.cs" />
+    <Compile Include="..\..\Terminal\H19Screen.cs" Link="Src\H19Screen.cs" />
+  </ItemGroup>
+</Project>

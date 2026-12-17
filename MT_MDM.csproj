@@ -12,6 +12,7 @@
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <Deterministic>true</Deterministic>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -36,9 +37,6 @@
     <Reference Include="System" />
     <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
-    <Reference Include="System.IO.Ports, Version=7.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>packages\System.IO.Ports.7.0.0\lib\net462\System.IO.Ports.dll</HintPath>
-    </Reference>
     <Reference Include="System.Management" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
@@ -51,31 +49,30 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="CharDefs.cs" />
-    <Compile Include="MtCommon.cs">
+    <Compile Include="AppSettings.cs" />
+    <Compile Include="Comm\SerialConnection.cs" />
+    <Compile Include="Terminal\H19Font.cs" />
+    <Compile Include="Terminal\H19Screen.cs" />
+    <Compile Include="Terminal\KeyMap.cs" />
+    <Compile Include="Terminal\TerminalView.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Transfer\TransferCommon.cs" />
+    <Compile Include="Transfer\XYModem.cs" />
+    <Compile Include="Transfer\ZModem.cs" />
+    <Compile Include="UI\MainForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="SerialBuffer.cs" />
-    <Compile Include="Win32.cs" />
-    <Compile Include="Ymodem.cs">
+    <Compile Include="UI\SettingsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Ymodem.Designer.cs">
-      <DependentUpon>Ymodem.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Display.cs">
+    <Compile Include="UI\TransferDialog.cs">
       <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="MainWindow.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="MainWindow.Designer.cs">
-      <DependentUpon>MainWindow.cs</DependentUpon>
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <EmbeddedResource Include="MainWindow.resx">
-      <DependentUpon>MainWindow.cs</DependentUpon>
+    <EmbeddedResource Include="ROMs\2716_444-29_H19FONT.BIN">
+      <LogicalName>MT_MDM.H19FONT.BIN</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
@@ -86,10 +83,6 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <EmbeddedResource Include="Ymodem.resx">
-      <DependentUpon>Ymodem.cs</DependentUpon>
-    </EmbeddedResource>
-    <None Include="packages.config" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>

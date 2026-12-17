@@ -8,3 +8,6 @@ Test Data/
 H89/archive
 
 
+
+Tests/**/bin/
+Tests/**/obj/
