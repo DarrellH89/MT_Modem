@@ -47,6 +47,19 @@ namespace MT_MDM.Terminal
         public bool CopyOnSelect { get; set; } = true;
         public bool BackspaceSendsDel { get; set; }
 
+        /// <summary>Draw with the Heathkit19 TrueType font at the window's resolution instead of the ROM bitmap.</summary>
+        public bool UseTrueType
+        {
+            get => _useTrueType;
+            set { if (_useTrueType != value) { _useTrueType = value; _dirty = true; Invalidate(); } }
+        }
+
+        private bool _useTrueType;
+        private TtfGlyphs _ttf;
+        private Bitmap _ttfFrame;
+        private int[] _ttfPixels;
+        private bool TrueTypeActive => _useTrueType && TtfGlyphs.Available;
+
         /// <summary>Bytes typed by the user, ready to send to the host.</summary>
         public event Action<byte[]> SendBytes;
         public event Action SendBreak;
@@ -93,7 +106,7 @@ namespace MT_MDM.Terminal
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _timer.Dispose(); _frame.Dispose(); }
+            if (disposing) { _timer.Dispose(); _frame.Dispose(); _ttfFrame?.Dispose(); }
             base.Dispose(disposing);
         }
 
@@ -172,27 +185,21 @@ namespace MT_MDM.Terminal
             return new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
         }
 
-        private int TopIndex => _screen.History.Count - _scrollBack;
-
-        private bool IsSelected(long absLine, int col)
+        /// <summary>Where the 80 x 25 character cells are drawn.</summary>
+        private Rectangle ContentRect()
         {
-            if (!_hasSelection && !_selecting) return false;
-            long sl = _selStartLine, el = _selEndLine;
-            int sc = _selStartCol, ec = _selEndCol;
-            if (sl > el || (sl == el && sc > ec)) { (sl, el) = (el, sl); (sc, ec) = (ec, sc); }
-            if (absLine < sl || absLine > el) return false;
-            if (absLine == sl && col < sc) return false;
-            if (absLine == el && col > ec) return false;
-            return true;
+            var r = ScreenRect();
+            if (!TrueTypeActive) return r;
+            int cw = Math.Max(2, r.Width / H19Screen.Cols), ch = Math.Max(2, r.Height / TextRows);
+            int w = cw * H19Screen.Cols, h = ch * TextRows;
+            return new Rectangle(r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h);
         }
 
-        private void RenderFrame()
-        {
-            int fg = ForeColorTerm.ToArgb();
-            int bg = BackColorTerm.ToArgb();
-            int dimFg = Blend(ForeColorTerm, BackColorTerm, Scanlines ? 0.45 : 1.0);
-            int dimBg = Blend(BackColorTerm, BackColorTerm, 1.0);
+        private int TopIndex => _screen.History.Count - _scrollBack;
 
+        /// <summary>Calls <paramref name="draw"/>(row, col, glyph, inverse, cursor) for every cell on view.</summary>
+        private void ForEachCell(Action<int, int, int, bool, bool> draw)
+        {
             var hist = _screen.History;
             long dropped = hist.Dropped;
             int top = TopIndex;
@@ -215,35 +222,105 @@ namespace MT_MDM.Terminal
                 for (int col = 0; col < H19Screen.Cols; col++)
                 {
                     var cell = line[col];
-                    int glyph = H19Font.GlyphIndex(cell);
                     bool inverse = (cell.Attr & CellAttr.Reverse) != 0;
                     if (absLine >= 0 && IsSelected(absLine, col)) inverse = !inverse;
-                    bool isCursor = cursorRow && col == _screen.CursorCol;
-
-                    for (int y = 0; y < H19Font.GlyphHeight; y++)
-                    {
-                        int bits;
-                        if (_font != null) bits = _font.Row(glyph, y);
-                        else bits = 0;
-                        if (inverse) bits ^= 0xFF;
-                        if (isCursor && (_screen.BlockCursor || y == H19Font.GlyphHeight - 1)) bits ^= 0xFF;
-
-                        int py = (row * H19Font.GlyphHeight + y) * 2;
-                        int o1 = py * SrcW + col * 8;
-                        int o2 = o1 + SrcW;
-                        for (int x = 0; x < 8; x++)
-                        {
-                            bool on = (bits & (0x80 >> x)) != 0;
-                            _pixels[o1 + x] = on ? fg : bg;
-                            _pixels[o2 + x] = on ? dimFg : dimBg;
-                        }
-                    }
+                    draw(row, col, H19Font.GlyphIndex(cell), inverse, cursorRow && col == _screen.CursorCol);
                 }
             }
+        }
+
+        private bool IsSelected(long absLine, int col)
+        {
+            if (!_hasSelection && !_selecting) return false;
+            long sl = _selStartLine, el = _selEndLine;
+            int sc = _selStartCol, ec = _selEndCol;
+            if (sl > el || (sl == el && sc > ec)) { (sl, el) = (el, sl); (sc, ec) = (ec, sc); }
+            if (absLine < sl || absLine > el) return false;
+            if (absLine == sl && col < sc) return false;
+            if (absLine == el && col > ec) return false;
+            return true;
+        }
+
+        private void RenderFrame()
+        {
+            int fg = ForeColorTerm.ToArgb();
+            int bg = BackColorTerm.ToArgb();
+            int dimFg = Blend(ForeColorTerm, BackColorTerm, Scanlines ? 0.45 : 1.0);
+            int dimBg = Blend(BackColorTerm, BackColorTerm, 1.0);
+
+            ForEachCell((row, col, glyph, inverse, isCursor) =>
+            {
+                for (int y = 0; y < H19Font.GlyphHeight; y++)
+                {
+                    int bits = _font != null ? _font.Row(glyph, y) : 0;
+                    if (inverse) bits ^= 0xFF;
+                    if (isCursor && (_screen.BlockCursor || y == H19Font.GlyphHeight - 1)) bits ^= 0xFF;
+
+                    int py = (row * H19Font.GlyphHeight + y) * 2;
+                    int o1 = py * SrcW + col * 8;
+                    int o2 = o1 + SrcW;
+                    for (int x = 0; x < 8; x++)
+                    {
+                        bool on = (bits & (0x80 >> x)) != 0;
+                        _pixels[o1 + x] = on ? fg : bg;
+                        _pixels[o2 + x] = on ? dimFg : dimBg;
+                    }
+                }
+            });
 
             var data = _frame.LockBits(new Rectangle(0, 0, SrcW, SrcH), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
             Marshal.Copy(_pixels, 0, data.Scan0, _pixels.Length);
             _frame.UnlockBits(data);
+        }
+
+        /// <summary>Draws the cells with the TrueType glyph masks at native resolution.</summary>
+        private void RenderTrueType(Rectangle content)
+        {
+            int cw = content.Width / H19Screen.Cols, ch = content.Height / TextRows;
+            if (_ttf == null || _ttf.Width != cw || _ttf.Height != ch) _ttf = TtfGlyphs.Build(cw, ch, _font);
+            if (_ttf == null) return;
+            int fw = content.Width, fh = content.Height;
+            if (_ttfFrame == null || _ttfFrame.Width != fw || _ttfFrame.Height != fh)
+            {
+                _ttfFrame?.Dispose();
+                _ttfFrame = new Bitmap(fw, fh, PixelFormat.Format32bppRgb);
+                _ttfPixels = new int[fw * fh];
+            }
+
+            // colour for each coverage level, and a dimmer set for the scan line effect
+            var ramp = new int[256];
+            var dimRamp = new int[256];
+            for (int a = 0; a < 256; a++)
+            {
+                ramp[a] = Blend(ForeColorTerm, BackColorTerm, a / 255.0);
+                dimRamp[a] = Blend(ForeColorTerm, BackColorTerm, a / 255.0 * 0.45);
+            }
+            // which pixel rows of a cell fall on the odd CRT scan lines (20 per cell)
+            var dimRow = new bool[ch];
+            for (int y = 0; y < ch; y++) dimRow[y] = Scanlines && ((y * H19Font.GlyphHeight * 2 / ch) & 1) != 0;
+            int cursorTop = _screen.BlockCursor ? 0 : ch - Math.Max(2, ch / H19Font.GlyphHeight);
+
+            var pixels = _ttfPixels;
+            ForEachCell((row, col, glyph, inverse, isCursor) =>
+            {
+                var mask = _ttf.Mask(glyph);
+                for (int y = 0; y < ch; y++)
+                {
+                    bool flip = inverse ^ (isCursor && y >= cursorTop);
+                    var r = dimRow[y] ? dimRamp : ramp;
+                    int src = y * cw;
+                    int dst = (row * ch + y) * fw + col * cw;
+                    for (int x = 0; x < cw; x++)
+                    {
+                        int a = mask[src + x];
+                        pixels[dst + x] = r[flip ? 255 - a : a];
+                    }
+                }
+            });
+
+            var data = _ttfFrame.LockBits(new Rectangle(0, 0, fw, fh), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+            Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+            _ttfFrame.UnlockBits(data);
         }
 
         private static int Blend(Color a, Color b, double t)
@@ -260,17 +337,25 @@ namespace MT_MDM.Terminal
             g.Clear(BackColorTerm);
             if (_screen == null) return;
 
-            if (_font == null)
+            if (_font == null && !TrueTypeActive)
             {
                 g.DrawString("H19 font ROM not found (ROMs\\2716_444-29_H19FONT.BIN).", Font, Brushes.Red, 10, 10);
             }
 
-            if (_dirty) { RenderFrame(); _dirty = false; }
-
-            var dest = ScreenRect();
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(_frame, dest, 0, 0, SrcW, SrcH, GraphicsUnit.Pixel);
+            var dest = ContentRect();
+            if (TrueTypeActive)
+            {
+                // redraw whenever the window size changed too (the masks are per cell size)
+                if (_dirty || _ttfFrame == null || _ttfFrame.Size != dest.Size) { RenderTrueType(dest); _dirty = false; }
+                if (_ttfFrame != null) g.DrawImageUnscaled(_ttfFrame, dest.Location);
+            }
+            else
+            {
+                if (_dirty) { RenderFrame(); _dirty = false; }
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(_frame, dest, 0, 0, SrcW, SrcH, GraphicsUnit.Pixel);
+            }
 
             if (_scrollBack > 0)
             {
@@ -289,7 +374,7 @@ namespace MT_MDM.Terminal
 
         private bool HitTest(Point p, out long absLine, out int col)
         {
-            var r = ScreenRect();
+            var r = ContentRect();
             int row = (int)((long)(p.Y - r.Y) * TextRows / r.Height);
             col = (int)((long)(p.X - r.X) * H19Screen.Cols / r.Width);
             col = Math.Max(0, Math.Min(H19Screen.Cols - 1, col));
@@ -317,7 +402,7 @@ namespace MT_MDM.Terminal
         {
             base.OnMouseMove(e);
             if (!_selecting) return;
-            var r = ScreenRect();
+            var r = ContentRect();
             if (e.Y < r.Top) SetScrollBack(_scrollBack + 1);
             else if (e.Y > r.Top + r.Height * H19Screen.Rows / TextRows) SetScrollBack(_scrollBack - 1);
             HitTest(e.Location, out _selEndLine, out _selEndCol);

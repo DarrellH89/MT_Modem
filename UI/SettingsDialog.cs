@@ -12,7 +12,8 @@ namespace MT_MDM.UI
         private readonly AppSettings _s;
 
         private readonly ComboBox _port = Combo(true), _baud = Combo(false), _data = Combo(false), _parity = Combo(false),
-                                  _stop = Combo(false), _flow = Combo(false), _phosphor = Combo(false);
+                                  _stop = Combo(false), _flow = Combo(false), _phosphor = Combo(false),
+                                  _termFont = Combo(false);
         private readonly CheckBox _dtr = Check("Raise DTR when connected");
         private readonly CheckBox _echo = Check("Local echo");
         private readonly CheckBox _wrap = Check("Wrap at end of line (H19 default: off)");
@@ -115,6 +116,8 @@ namespace MT_MDM.UI
             var t = Table();
             _phosphor.Items.AddRange(new object[] { "Green", "White", "Amber" });
             Row(t, "Phosphor colour", _phosphor);
+            _termFont.Items.AddRange(new object[] { "TrueType", "ROM" });
+            Row(t, "Font (TrueType = Heathkit19)", _termFont);
             foreach (var c in new Control[] { _wrap, _lfOnCr, _crOnLf, _echo, _bsDel, _aspect, _scan, _blink, _bell }) Row(t, null, c);
             return t;
         }
@@ -174,6 +177,7 @@ namespace MT_MDM.UI
             Select(_stop, _s.StopBits);
             Select(_flow, _s.Flow);
             Select(_phosphor, _s.Phosphor);
+            Select(_termFont, _s.TerminalFont);
             _dtr.Checked = _s.Dtr;
             _echo.Checked = _s.LocalEcho;
             _wrap.Checked = _s.WrapAtEnd;
@@ -205,6 +209,7 @@ namespace MT_MDM.UI
             _s.StopBits = _stop.Text;
             _s.Flow = _flow.Text;
             _s.Phosphor = _phosphor.Text;
+            _s.TerminalFont = _termFont.Text;
             _s.Dtr = _dtr.Checked;
             _s.LocalEcho = _echo.Checked;
             _s.WrapAtEnd = _wrap.Checked;

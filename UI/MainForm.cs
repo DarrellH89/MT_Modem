@@ -102,12 +102,14 @@ namespace MT_MDM.UI
             file.DropDownItems.AddRange(new ToolStripItem[]
             {
                 _miConnect, _miDisconnect,
-                Item("&Settings...", ShowSettings, Keys.Alt | Keys.S),
                 new ToolStripSeparator(),
                 Item("Save scrollback to &file...", SaveScrollback),
                 new ToolStripSeparator(),
                 Item("E&xit", Close, Keys.Alt | Keys.X),
             });
+
+            // A top-level item with no drop-down: clicking it (or Alt+S) opens the dialog.
+            var settings = new ToolStripMenuItem("&Settings", null, (s, e) => ShowSettings()) { ToolTipText = "Settings (Alt+S)" };
 
             var edit = new ToolStripMenuItem("&Edit");
             edit.DropDownItems.AddRange(new ToolStripItem[]
@@ -151,7 +153,13 @@ namespace MT_MDM.UI
                     "XMODEM, XMODEM-1K, YMODEM and ZMODEM file transfers.", "About", MessageBoxButtons.OK, MessageBoxIcon.Information)),
             });
 
-            _menu.Items.AddRange(new ToolStripItem[] { file, edit, xfer, help });
+            _menu.Items.AddRange(new ToolStripItem[] { file, settings, edit, xfer, help });
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Alt | Keys.S)) { ShowSettings(); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         // ================================================================== settings
@@ -174,6 +182,7 @@ namespace MT_MDM.UI
                 case "Amber": _view.ForeColorTerm = Color.FromArgb(0xFF, 0xB0, 0x00); break;
                 default: _view.ForeColorTerm = Color.FromArgb(0x33, 0xFF, 0x66); break;
             }
+            _view.UseTrueType = s.TerminalFont != "ROM";
             _view.KeepAspect = s.KeepAspect;
             _view.Scanlines = s.Scanlines;
             _view.BlinkCursor = s.BlinkCursor;

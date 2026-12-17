@@ -52,6 +52,7 @@
     <Compile Include="AppSettings.cs" />
     <Compile Include="Comm\SerialConnection.cs" />
     <Compile Include="Terminal\H19Font.cs" />
+    <Compile Include="Terminal\TtfGlyphs.cs" />
     <Compile Include="Terminal\H19Screen.cs" />
     <Compile Include="Terminal\KeyMap.cs" />
     <Compile Include="Terminal\TerminalView.cs">
@@ -71,6 +72,9 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <EmbeddedResource Include="Fonts\Heathkit19.ttf">
+      <LogicalName>MT_MDM.Heathkit19.ttf</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="ROMs\2716_444-29_H19FONT.BIN">
       <LogicalName>MT_MDM.H19FONT.BIN</LogicalName>
     </EmbeddedResource>

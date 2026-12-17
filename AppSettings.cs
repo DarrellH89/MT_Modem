@@ -28,6 +28,7 @@ namespace MT_MDM
         public bool AutoCrOnLf = false;
         public bool BackspaceSendsDel = false;
         public string Phosphor = "Green";       // Green, White, Amber
+        public string TerminalFont = "TrueType"; // TrueType (Heathkit19.ttf) or ROM (444-29 bitmap)
         public bool KeepAspect = true;
         public bool Scanlines = false;
         public bool BlinkCursor = true;
