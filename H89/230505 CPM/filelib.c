@@ -1,5 +1,5 @@
 /**************************************************
-/* filelib.c File routines for finding files and deletign files
+/* filelib.c File routines for finding files and deleting files
 /*Author: Darrell Pelan
 /*written for Software Toolworks C80
 /*Created 17 Apr 2023 - Added File Delete and Directory functions

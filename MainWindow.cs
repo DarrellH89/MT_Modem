@@ -188,25 +188,25 @@ namespace MT_MDM
             {
                 var portNames = SerialPort.GetPortNames();
                 var ports = searcher.Get().Cast<ManagementBaseObject>().ToList();
-                var tList = (from n in portNames
-                             join p in ports on n equals p["DeviceID"].ToString()
-                             select n + " - " + p["Caption"]).ToList();
-                foreach (var port in portNames)
-                {
-                    bool found = false;
-                    foreach (string iport in tList)
-                    {
-                        if (iport.Contains(port))
-                        {
-                            found = true;
-                        }
-                    }
-                    if (!found)
-                    {
-                        tList.Add(port);
-                        break;
-                    }
-                }
+                var tList = (from n in portNames select n).ToList();
+//                             join p in ports on n equals p["DeviceID"].ToString()
+  //                           select n + " - " + p["Caption"]).ToList();
+                //foreach (var port in portNames)
+                //{
+                //    bool found = false;
+                //    foreach (string iport in tList)
+                //    {
+                //        if (iport.Contains(port))
+                //        {
+                //            found = true;
+                //        }
+                //    }
+                //    if (!found)
+                //    {
+                //        tList.Add(port);
+                //        break;
+                //    }
+                //}
                 return tList;
             }
         }

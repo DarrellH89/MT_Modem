@@ -32,7 +32,7 @@ namespace MT_MDM
             h19Term.SelectionStart = h19Term.Text.Length;
             h19Term.ScrollToCaret();
         }
-
+//*************************** On Serial Data ********************
         private void OnSerialData(object sender,SerialBufferEventArgs e)
         {
             // need check for ymodem
@@ -41,6 +41,7 @@ namespace MT_MDM
                     DisplayChar(e.Value);
                 }));
         }
+ //******************** Display Char *******************************
         private void DisplayChar(byte ch)
         {
             // display = 100 x 80, Start writing on line 75. First 75 lines for future scroll capability
@@ -84,7 +85,10 @@ namespace MT_MDM
                     lastKey = ch;
                     break;
                 default:
-                    display[cursorY * maxCol+ cursorX] = ch;
+                    var t1 = cursorY * maxCol + cursorX;
+                    if (t1 > maxCol * maxRow)
+                        t1 = 10;
+                    display[cursorY * maxCol + cursorX] = ch;
                     cursorX++;
                     if (cursorX == numCol)
                     {
@@ -96,11 +100,11 @@ namespace MT_MDM
 
             if (displayOK)
             {
-                int p1 = h19Term.GetFirstCharIndexFromLine(cursorY);
-                h19Term.Select(p1,  maxCol);        // Select line of text in RTB
-                byte[] temp = new byte[maxCol];
-                Buffer.BlockCopy(display, p1, temp, 0, maxCol);
-                h19Term.SelectedText = Encoding.UTF8.GetString(temp);
+                //int p1 = h19Term.GetFirstCharIndexFromLine(cursorY);
+                //h19Term.Select(p1,  maxCol);        // Select line of text in RTB
+                //byte[] temp = new byte[maxCol];
+                //Buffer.BlockCopy(display, p1, temp, 0, maxCol);
+                h19Term.SelectedText = Encoding.UTF8.GetString(display);
                 h19Term.SelectionStart = cursorY * maxCol + cursorX;        // set the focus for the cursor
                 //h19Term.ScrollToCaret();          // causes line jump in terminal window
                 //
