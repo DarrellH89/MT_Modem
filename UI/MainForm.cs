@@ -44,6 +44,7 @@ namespace MT_MDM.UI
         public MainForm()
         {
             Text = "MT Modem - H19 Terminal";
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Segoe UI", 9f);
             KeyPreview = false;
 
