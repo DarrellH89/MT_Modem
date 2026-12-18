@@ -1,0 +1,133 @@
+
+        /// <summary>
+        /// USE TO LOAD PREVIOUS SESSION SETTINGS FROM CONFIG FILE
+        /// (BAUDRATE,BITRATE,FORMX,Y,WIDTH...)
+        /// </summary>
+        public void loadPreviousSessionSettings()
+        {
+            //SETUP ALL THE VARIABLES WHICH WILL BE USED
+            #region init variables
+            bool reint = false;
+            int baud = 6;
+            int bitRate = 0;
+            int parity = 0;
+            int stopBits = 0;
+
+            int form_x = 0;
+            int form_y = 0;
+            int form_width = 0;
+            int form_height = 0;
+
+            bool cr = true;
+            string font_path = null;
+            string app_path = "C:\\";
+            string dl_path = "C:\\";
+            #endregion
+
+            //try catch to make sure user didnt mess the xml file and added characters
+            //and other non int (in cr case non boolean value) values into it.
+            try
+            {
+                baud = int.Parse(config.AppSettings.Settings["baud"].Value);
+                bitRate = int.Parse(config.AppSettings.Settings["bitRate"].Value);
+                parity = int.Parse(config.AppSettings.Settings["parity"].Value);
+                stopBits = int.Parse(config.AppSettings.Settings["stopBits"].Value);
+                form_x = int.Parse(config.AppSettings.Settings["form_x"].Value);
+                form_y = int.Parse(config.AppSettings.Settings["form_y"].Value);
+                form_width = int.Parse(config.AppSettings.Settings["form_width"].Value);
+                form_height = int.Parse(config.AppSettings.Settings["form_height"].Value);
+                font_path = (config.AppSettings.Settings["fontPath"].Value); 
+                app_path = (config.AppSettings.Settings["appPath"].Value);
+                dl_path = (config.AppSettings.Settings["dlPath"].Value);
+            }
+            catch (Exception)
+            {
+                reint = true;   //if exception caught. reint= true;
+            }
+
+            //ifs to check; int values are in range of combobox indexes.
+            //protects from naughty users who are trying to break the code
+            //by changing the xml values.
+            #region range check for int values
+            if (baud > 13 || baud < 0) reint = true;
+            if (bitRate > 3 || bitRate < 0) reint = true;
+            if (parity > 4 || parity < 0) reint = true;
+            if (stopBits > 3 || stopBits < 0) reint = true;
+            if (form_width < 400) reint = true;
+            if (form_height < 400) reint = true;
+            #endregion
+
+            //if something is messed up (reint == true)
+            if (reint)
+            {
+                //show error/info message and call initSettings() which will reset
+                //the values to default
+                MessageBox.Show("Config file Error!\nFirst time running the application or\ncorrupt config file.\nFixed!", "");
+                initSettings();
+            }
+            else
+            {
+                //if everything is right set the values taken from
+                //xml file to the comboBoxes, form x,y,width etc..
+                #region Setup form according to xml file values
+                BaudRate.SelectedIndex = baud;
+                //bitRateComboBox.SelectedIndex = bitRate;
+                //parityComboBox.SelectedIndex = parity;
+                //stopBitsComboBox.SelectedIndex = stopBits;
+                this.Left = form_x;
+                this.Top = form_y;
+                this.Height = form_height;
+                this.Width = form_width;
+                this.fontPath= font_path;
+                this.appPath= app_path;
+                downlLoadPath = dl_path;
+                LoadFont();
+                #endregion
+            }
+        }
+
+        /// <summary>
+        /// SAVES CURRENT SESSION SETTINGS SO THAT THEY CAN BE LOADED
+        /// WHEN THE APP RUNS AGAIN.
+        /// Learned from https://github.com/hushoca/c-serial-terminal
+        /// </summary>
+        public void saveCurrentSessionSettings()
+        {
+
+            config.AppSettings.Settings.Clear();
+
+            #region set variables
+            String baudRate = BaudRate.SelectedIndex.ToString();
+            String bitRate = "3"; // bitRateComboBox.SelectedIndex.ToString();
+            String parity = "0"; // parityComboBox.SelectedIndex.ToString();
+            String stopBits = "1"; // stopBitsComboBox.SelectedIndex.ToString();
+
+ 
+            String form_height = this.Height.ToString();
+            String form_width = this.Width.ToString();
+            String form_x = this.Location.X.ToString();
+            String form_y = this.Location.Y.ToString();
+            #endregion
+
+            #region set variables in the config file
+            config.AppSettings.Settings.Add("baud", baudRate);
+            config.AppSettings.Settings.Add("bitRate", bitRate);
+            config.AppSettings.Settings.Add("parity", parity);
+            config.AppSettings.Settings.Add("stopBits", stopBits);
+
+            config.AppSettings.Settings.Add("form_x", form_x);
+            config.AppSettings.Settings.Add("form_y", form_y);
+
+            config.AppSettings.Settings.Add("form_width", form_width);
+            config.AppSettings.Settings.Add("form_height", form_height);
+            config.AppSettings.Settings.Add("fontPath", fontPath);
+            config.AppSettings.Settings.Add("appPath", appPath);
+            config.AppSettings.Settings.Add("dlPath", downlLoadPath);
+            BaudRate.SelectedItem = "19200";
+           
+            config.Save();
+            #endregion
+
+        }
+        // End Configuration Code
+        //

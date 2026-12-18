@@ -16,7 +16,7 @@ namespace MT_MDM
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MtMdm());
+            Application.Run(new UI.MainForm());
         }
     }
 }
