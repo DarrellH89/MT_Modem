@@ -9,12 +9,13 @@ The Windows PC release does not include the CP/M and HDOS versions. I will recti
 
 ### What Windows MT Modem does
 MT Modem (MT_MDM.exe) turns a Windows PC into a Heathkit H19 terminal. It connects to a computer such as an H89 through a COM port and behaves like the real H19:
-•	Draws the screen with the Heathkit19 TrueType font, or with the original H19 character ROM if you prefer.
-•	Understands the H19 escape codes, including the 25th line, reverse video, graphics characters, insert/delete character and line, and the keypad modes. A subset of ANSI mode is supported too.
-•	Maps the PC keyboard to the H19 keyboard: arrow keys, Insert, Delete, Home, End, Page Up and Page Down, and the H19 top row of keys on the function keys.
-•	Keeps a scrollback history (10,000 lines by default) you can scroll through, select from and copy.
-•	Copies the last 200 lines shown on the terminal with one keystroke.
-•	Sends and receives files with XMODEM, XMODEM-1K, YMODEM (batch) and ZMODEM.
+
+- Draws the screen with the Heathkit19 TrueType font, or with the original H19 character ROM if you prefer.
+- Understands the H19 escape codes, including the 25th line, reverse video, graphics characters, insert/delete character and line, and the keypad modes. A subset of ANSI mode is supported too.
+- Maps the PC keyboard to the H19 keyboard: arrow keys, Insert, Delete, Home, End, Page Up and Page Down, and the H19 top row of keys on the function keys.
+- Keeps a scrollback history (10,000 lines by default) you can scroll through, select from and copy.
+- Copies the last 200 lines shown on the terminal with one keystroke.
+- Sends and receives files with XMODEM, XMODEM-1K, YMODEM (batch) and ZMODEM.
 
 ## Status
 18 Dec 2026 - Used Claude to code bit mapped terminal window and complete H19 emulation
