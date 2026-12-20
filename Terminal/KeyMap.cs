@@ -7,17 +7,6 @@ using System.Windows.Forms;
 
 namespace MT_MDM.Terminal
 {
-    /// <summary>Keys on the H19 keyboard that send escape sequences.</summary>
-    public enum H19Key
-    {
-        None,
-        Up, Down, Left, Right, Home,
-        IC, DC, IL, DL,
-        F1, F2, F3, F4, F5,
-        Erase, ShiftErase, Blue, Red, Gray,
-        Break,
-    }
-
     /// <summary>
     /// Maps PC keys to H19 keys (or literal strings). Loaded from keymap.txt in the settings folder;
     /// a default file is written the first time.
@@ -153,90 +142,6 @@ Pause    = BREAK
             h19 = H19Key.None;
             if (_strings.TryGetValue(keyData, out literal)) return true;
             return _keys.TryGetValue(keyData, out h19);
-        }
-
-        /// <summary>The bytes an H19 key sends, in Heath or ANSI mode.</summary>
-        public static byte[] Sequence(H19Key key, bool ansi)
-        {
-            string s;
-            if (!ansi)
-            {
-                switch (key)
-                {
-                    case H19Key.Up: s = "\u001bA"; break;
-                    case H19Key.Down: s = "\u001b" + "B"; break;
-                    case H19Key.Right: s = "\u001b" + "C"; break;
-                    case H19Key.Left: s = "\u001b" + "D"; break;
-                    case H19Key.Home: s = "\u001bH"; break;
-                    case H19Key.IC: s = "\u001b@"; break;
-                    case H19Key.DC: s = "\u001bN"; break;
-                    case H19Key.IL: s = "\u001bL"; break;
-                    case H19Key.DL: s = "\u001bM"; break;
-                    case H19Key.F1: s = "\u001bS"; break;
-                    case H19Key.F2: s = "\u001bT"; break;
-                    case H19Key.F3: s = "\u001bU"; break;
-                    case H19Key.F4: s = "\u001bV"; break;
-                    case H19Key.F5: s = "\u001bW"; break;
-                    case H19Key.Erase: s = "\u001bJ"; break;
-                    case H19Key.ShiftErase: s = "\u001b" + "E"; break;
-                    case H19Key.Blue: s = "\u001bP"; break;
-                    case H19Key.Red: s = "\u001bQ"; break;
-                    case H19Key.Gray: s = "\u001bR"; break;
-                    default: return new byte[0];
-                }
-            }
-            else
-            {
-                switch (key)
-                {
-                    case H19Key.Up: s = "\u001b[A"; break;
-                    case H19Key.Down: s = "\u001b[B"; break;
-                    case H19Key.Right: s = "\u001b[C"; break;
-                    case H19Key.Left: s = "\u001b[D"; break;
-                    case H19Key.Home: s = "\u001b[H"; break;
-                    case H19Key.IC: s = "\u001b[@"; break;
-                    case H19Key.DC: s = "\u001b[P"; break;
-                    case H19Key.IL: s = "\u001b[L"; break;
-                    case H19Key.DL: s = "\u001b[M"; break;
-                    case H19Key.F1: s = "\u001bOS"; break;
-                    case H19Key.F2: s = "\u001bOT"; break;
-                    case H19Key.F3: s = "\u001bOU"; break;
-                    case H19Key.F4: s = "\u001bOV"; break;
-                    case H19Key.F5: s = "\u001bOW"; break;
-                    case H19Key.Erase: s = "\u001b[J"; break;
-                    case H19Key.ShiftErase: s = "\u001b[2J"; break;
-                    case H19Key.Blue: s = "\u001bOP"; break;
-                    case H19Key.Red: s = "\u001bOQ"; break;
-                    case H19Key.Gray: s = "\u001bOR"; break;
-                    default: return new byte[0];
-                }
-            }
-            return Encoding.ASCII.GetBytes(s);
-        }
-
-        /// <summary>
-        /// Numeric keypad: in alternate keypad mode the H19 keypad sends ESC ? x (Heath) or ESC O x (ANSI);
-        /// with keypad-shifted mode the unshifted keys send the cursor/edit functions.
-        /// Returns null when the key should just type its digit.
-        /// </summary>
-        public static byte[] Keypad(Keys key, H19Screen screen)
-        {
-            int digit = -1;
-            if (key >= Keys.NumPad0 && key <= Keys.NumPad9) digit = key - Keys.NumPad0;
-            else if (key != Keys.Decimal) return null;
-
-            if (screen.AltKeypad)
-            {
-                char c = digit >= 0 ? (char)('p' + digit) : 'n';
-                return Encoding.ASCII.GetBytes(screen.AnsiMode ? "\u001bO" + c : "\u001b?" + c);
-            }
-            if (screen.KeypadShifted && digit >= 0)
-            {
-                H19Key[] fn = { H19Key.None, H19Key.IL, H19Key.Down, H19Key.DL, H19Key.Left, H19Key.Home,
-                                H19Key.Right, H19Key.IC, H19Key.Up, H19Key.DC };
-                if (fn[digit] != H19Key.None) return Sequence(fn[digit], screen.AnsiMode);
-            }
-            return null;
         }
     }
 }

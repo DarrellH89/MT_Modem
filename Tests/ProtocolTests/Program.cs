@@ -264,6 +264,134 @@ namespace ProtocolTests
 
             Feed(s, "\u001b<\u001b[2J\u001b[5;10HZ\u001b[?2h");
             Check(s.GetLine(4)[9].Ch == 'Z' && !s.AnsiMode, "ANSI mode cursor position and return to Heath mode");
+
+            ManualConformanceTests();
+        }
+
+        static string Esc(string t) => t.Replace("~", "\u001b");
+        static string Str(byte[] b) => b == null ? "(null)" : Encoding.ASCII.GetString(b);
+
+        /// <summary>Behaviour checked against the Heath Z19 Terminal Operating Manual (page numbers noted).</summary>
+        static void ManualConformanceTests()
+        {
+            Console.WriteLine("== H19 manual conformance");
+            H19Screen s;
+
+            // 1. ESC [ > 2 h only turns off key click (p.77)
+            s = new H19Screen(10); Feed(s, Esc("~<~[>2h"));
+            Check(s.AnsiMode && s.KeyClickOff, "ESC [ > 2 h sets no-key-click and stays in ANSI mode");
+            s = new H19Screen(10); Feed(s, Esc("~<~[>2;4h"));
+            Check(s.AnsiMode && s.KeyClickOff && s.BlockCursor, "ESC [ > 2;4 h sets both modes (p.76 example)");
+
+            // 2. ESC [ > 7 h only sets the alternate keypad (p.78)
+            s = new H19Screen(10); Feed(s, Esc("~<~[>7h"));
+            Check(s.AltKeypad && !s.WrapAtEnd, "ESC [ > 7 h sets alternate keypad, not wrap-around");
+            Feed(s, Esc("~[>7l"));
+            Check(!s.AltKeypad, "ESC [ > 7 l exits alternate keypad");
+            s = new H19Screen(10); Feed(s, Esc("~<~[?7h"));
+            Check(s.WrapAtEnd, "ESC [ ? 7 h still sets wrap-around");
+
+            // 3. ESC [ 2 J clears and homes (p.81)
+            s = new H19Screen(10); Feed(s, Esc("~<X~[10;10H~[2J"));
+            Check(s.CursorRow == 0 && s.CursorCol == 0 && Row(s, 0) == "", "ESC [ 2 J clears the screen and homes the cursor");
+
+            // 4. ESC [ 2 h / l lock and unlock the keyboard (p.84)
+            s = new H19Screen(10); Feed(s, Esc("~<~[2h"));
+            Check(s.KeyboardDisabled && s.AnsiMode, "ESC [ 2 h disables the keyboard");
+            Feed(s, Esc("~[2l"));
+            Check(!s.KeyboardDisabled, "ESC [ 2 l enables the keyboard");
+
+            // 5. Both forms of Enter ZDS Mode (p.77 and p.83)
+            s = new H19Screen(10); Feed(s, Esc("~<~[?2l"));
+            Check(!s.AnsiMode, "ESC [ ? 2 l returns to Heath mode");
+            s = new H19Screen(10); Feed(s, Esc("~<~[?2h"));
+            Check(!s.AnsiMode, "ESC [ ? 2 h returns to Heath mode");
+
+            // 6. TAB stops at 9, 17 ... 73, then one column at a time, none past 80 (p.12-13)
+            s = new H19Screen(10); Feed(s, "\t");
+            Check(s.CursorCol == 8, "TAB from column 1 goes to column 9");
+            Feed(s, Esc("~Y" + (char)32 + (char)(32 + 64) + "\t"));
+            Check(s.CursorCol == 72, "TAB from column 65 goes to column 73");
+            Feed(s, "\t");
+            Check(s.CursorCol == 73, "TAB from column 73 moves one column");
+            Feed(s, Esc("~Y" + (char)32 + (char)(32 + 79) + "\t"));
+            Check(s.CursorCol == 79, "TAB at column 80 does not move");
+
+            // 7. Transmit Page: text with mode escapes, one CR at the end, then the bell (p.21)
+            var replies = new List<byte>();
+            int bells = 0;
+            s = new H19Screen(10);
+            s.Reply += d => replies.AddRange(d);
+            s.Bell += () => bells++;
+            Feed(s, Esc("A~pB~q~FaC~G~#"));
+            string page = Encoding.ASCII.GetString(replies.ToArray());
+            Check(page.StartsWith(Esc("A~pB~q~Fa~GC")),
+                  "ESC # sends reverse and graphics escapes around those characters");
+            int textChars = page.Length - Esc("~p~q~F~G").Length - 1;
+            Check(textChars == 1920 && page.EndsWith("\r") && page.Count(c => c == '\r') == 1 && bells == 1,
+                  "ESC # sends 1920 characters, one CR and rings the bell");
+            replies.Clear();
+            Feed(s, Esc("~<~[7mX~[m~[p"));
+            Check(Encoding.ASCII.GetString(replies.ToArray()).StartsWith(Esc("A~[7mB~[m~[10ma~[11mC")),
+                  "ESC [ p transmits the page using ANSI escapes");
+
+            // 8. Transmit 25th Line sends only CR when the line is off (p.21)
+            replies.Clear();
+            s = new H19Screen(10); s.Reply += d => replies.AddRange(d);
+            Feed(s, Esc("~]"));
+            Check(Encoding.ASCII.GetString(replies.ToArray()) == "\r", "ESC ] with the 25th line off sends only CR");
+            replies.Clear();
+            Feed(s, Esc("~x1~Y" + (char)(32 + 24) + (char)32 + "STAT~]"));
+            string l25 = Encoding.ASCII.GetString(replies.ToArray());
+            Check(l25.Length == 81 && l25.StartsWith("STAT") && l25.EndsWith("\r"), "ESC ] sends the 80 characters of the 25th line and CR");
+
+            // 9. IC toggles insert mode (p.16)
+            s = new H19Screen(10);
+            Check(Str(H19Keys.Sequence(H19Key.IC, s)) == Esc("~@"), "IC sends ESC @ when insert mode is off");
+            Feed(s, Esc("~@"));
+            Check(Str(H19Keys.Sequence(H19Key.IC, s)) == Esc("~O"), "IC sends ESC O when insert mode is on");
+            Feed(s, Esc("~O~<"));
+            Check(Str(H19Keys.Sequence(H19Key.IC, s)) == Esc("~[4h"), "IC in ANSI mode sends ESC [ 4 h");
+            Feed(s, Esc("~[4h"));
+            Check(Str(H19Keys.Sequence(H19Key.IC, s)) == Esc("~[4l"), "IC in ANSI mode sends ESC [ 4 l to exit");
+
+            // 10. Keypad ENTER in alternate keypad mode (p.20, p.84)
+            s = new H19Screen(10);
+            Check(Str(H19Keys.Keypad('\r', false, s)) == "\r", "keypad ENTER sends RETURN normally");
+            Feed(s, Esc("~="));
+            Check(Str(H19Keys.Keypad('\r', false, s)) == Esc("~?M") && Str(H19Keys.Keypad('.', false, s)) == Esc("~?n")
+                  && Str(H19Keys.Keypad('0', false, s)) == Esc("~?p"), "alternate keypad: ENTER, '.', 0 send ESC ? M / n / p");
+            Feed(s, Esc("~<"));
+            Check(Str(H19Keys.Keypad('\r', false, s)) == Esc("~OM"), "ANSI alternate keypad: ENTER sends ESC O M");
+
+            // 11. The four keypad modes (p.22)
+            s = new H19Screen(10);
+            Check(Str(H19Keys.Keypad('3', false, s)) == "3" && Str(H19Keys.Keypad('3', true, s)) == Esc("~M"),
+                  "normal unshifted: 3 = '3', SHIFT 3 = DL");
+            Feed(s, Esc("~t"));
+            Check(Str(H19Keys.Keypad('3', false, s)) == Esc("~M") && Str(H19Keys.Keypad('3', true, s)) == "3",
+                  "normal shifted: 3 = DL, SHIFT 3 = '3'");
+            Feed(s, Esc("~u~="));
+            Check(Str(H19Keys.Keypad('3', false, s)) == Esc("~?s") && Str(H19Keys.Keypad('3', true, s)) == Esc("~M"),
+                  "alternate unshifted: 3 = ESC ? s, SHIFT 3 = DL");
+            Feed(s, Esc("~t"));
+            Check(Str(H19Keys.Keypad('3', false, s)) == Esc("~M") && Str(H19Keys.Keypad('3', true, s)) == Esc("~?s"),
+                  "alternate shifted: 3 = DL, SHIFT 3 = ESC ? s");
+
+            // PC cursor/edit keys act as the keypad keys and follow the keypad mode
+            Check(H19Keys.KeypadKeyFor(H19Key.Left) == '4' && H19Keys.KeypadKeyFor(H19Key.Up) == '8'
+                  && H19Keys.KeypadKeyFor(H19Key.Down) == '2' && H19Keys.KeypadKeyFor(H19Key.Right) == '6'
+                  && H19Keys.KeypadKeyFor(H19Key.Home) == '5' && H19Keys.KeypadKeyFor(H19Key.IC) == '7'
+                  && H19Keys.KeypadKeyFor(H19Key.DC) == '9' && H19Keys.KeypadKeyFor(H19Key.IL) == '1'
+                  && H19Keys.KeypadKeyFor(H19Key.DL) == '3' && H19Keys.KeypadKeyFor(H19Key.F1) == '\0'
+                  && H19Keys.KeypadKeyFor(H19Key.None) == '\0', "cursor/edit keys map to keypad keys");
+            s = new H19Screen(10);
+            char left = H19Keys.KeypadKeyFor(H19Key.Left);
+            Check(Str(H19Keys.Keypad(left, false, s)) == "4", "PC Left, keypad unshifted (ESC u): sends 4");
+            Feed(s, Esc("~t"));
+            Check(Str(H19Keys.Keypad(left, false, s)) == Esc("~D"), "PC Left, keypad shifted (ESC t): sends ESC D");
+            Feed(s, Esc("~u~="));
+            Check(Str(H19Keys.Keypad(left, false, s)) == Esc("~?t"), "PC Left, alternate keypad: sends ESC ? t");
         }
     }
 }

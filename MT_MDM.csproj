@@ -55,6 +55,7 @@
     <Compile Include="Terminal\H19Font.cs" />
     <Compile Include="Terminal\TtfGlyphs.cs" />
     <Compile Include="Terminal\H19Screen.cs" />
+    <Compile Include="Terminal\H19Keys.cs" />
     <Compile Include="Terminal\KeyMap.cs" />
     <Compile Include="Terminal\TerminalView.cs">
       <SubType>Component</SubType>

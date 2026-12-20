@@ -269,9 +269,11 @@ namespace MT_MDM.Terminal
 
         private void Tab()
         {
+            // Stops are fixed at columns 9, 17 ... 73. From column 73 to 79 TAB moves one column;
+            // at column 80 it does not move.
             if (_atEnd) return;
-            int next = (CursorCol / 8 + 1) * 8;
-            CursorCol = Math.Min(next, Cols - 1);
+            if (CursorCol < 72) CursorCol = (CursorCol / 8 + 1) * 8;
+            else if (CursorCol < Cols - 1) CursorCol++;
             Changed();
         }
 
@@ -471,15 +473,37 @@ namespace MT_MDM.Terminal
             Changed();
         }
 
+        /// <summary>
+        /// Transmit Page / Transmit 25th Line: the characters as shown, with the escape sequences that
+        /// enter and exit reverse video and graphics mode wherever those change, then one CR and the bell.
+        /// If the 25th line is requested but not enabled, only the CR is sent.
+        /// </summary>
         private void TransmitLines(int first, int last)
         {
             var sb = new List<byte>();
-            for (int r = first; r <= last; r++)
+            if (first != StatusRow || Line25Enabled)
             {
-                foreach (var c in _lines[r]) sb.Add(c.Ch);
-                sb.Add(0x0D);
+                bool rev = false, gfx = false;
+                for (int r = first; r <= last; r++)
+                    foreach (var c in _lines[r])
+                    {
+                        bool cRev = (c.Attr & CellAttr.Reverse) != 0, cGfx = (c.Attr & CellAttr.Graphics) != 0;
+                        if (cRev != rev) { AddModeEscape(sb, cRev ? "p" : "q", cRev ? "[7m" : "[m"); rev = cRev; }
+                        if (cGfx != gfx) { AddModeEscape(sb, cGfx ? "F" : "G", cGfx ? "[10m" : "[11m"); gfx = cGfx; }
+                        sb.Add(c.Ch);
+                    }
+                if (rev) AddModeEscape(sb, "q", "[m");
+                if (gfx) AddModeEscape(sb, "G", "[11m");
             }
+            sb.Add(0x0D);
             SendReply(sb.ToArray());
+            Bell?.Invoke();
+        }
+
+        private void AddModeEscape(List<byte> sb, string heath, string ansi)
+        {
+            sb.Add(0x1B);
+            sb.AddRange(Encoding.ASCII.GetBytes(AnsiMode ? ansi : heath));
         }
 
         private void SendReply(byte[] data) => Reply?.Invoke(data);
@@ -545,7 +569,7 @@ namespace MT_MDM.Terminal
                     {
                         case 0: EraseToEndOfPage(); break;
                         case 1: EraseBeginningOfDisplay(); break;
-                        case 2: { int r = CursorRow, c = CursorCol; ClearScreen(); if (r != StatusRow) { CursorRow = r; CursorCol = c; } } break;
+                        case 2: ClearScreen(); break;        // clears and homes the cursor, like ESC E
                     }
                     break;
                 case 'K':
@@ -575,18 +599,31 @@ namespace MT_MDM.Terminal
                 case 'l':
                     {
                         bool on = final == 'h';
+                        char prefix = paramText.Length > 0 ? paramText[0] : ' ';
                         foreach (var v in p)
                         {
-                            if (priv && v == 2 && on) AnsiMode = false;           // ESC [ ? 2 h: back to Heath mode
-                            else if (priv && v == 7) WrapAtEnd = on;
-                            else if (!priv && v == 4) InsertMode = on;
-                            else if (priv && v == 6 /* unused */) { }
+                            if (prefix == '>')
+                            {
+                                // ESC [ > Ps h / l: the H19 set/reset modes 1-9 (same as ESC x / ESC y)
+                                if (v >= 1 && v <= 9) SetMode((byte)('0' + v), on);
+                            }
+                            else if (prefix == '?')
+                            {
+                                // The manual gives ESC [ ? 2 h (p.77) and ESC [ ? 2 l (p.83): accept both
+                                if (v == 2) AnsiMode = false;
+                                else if (v == 7) WrapAtEnd = on;
+                            }
+                            else
+                            {
+                                if (v == 2) KeyboardDisabled = on;             // KAM
+                                else if (v == 4) InsertMode = on;              // IRM
+                                else if (v == 20) AutoLfOnCr = on;             // LNM
+                            }
                         }
-                        // ESC [ > Ps h / l: H19 set/reset mode in ANSI form
-                        if (paramText.StartsWith(">"))
-                            foreach (var v in p) SetMode((byte)('0' + v), on);
                     }
                     break;
+                case 'q': if (!priv) TransmitLines(StatusRow, StatusRow); break;   // PX25
+                case 'p': if (!priv) TransmitLines(0, Rows - 1); break;            // PXMT
                 case 'n':
                     if (n == 6) SendReply(Encoding.ASCII.GetBytes($"\u001b[{CursorRow + 1};{CursorCol + 1}R"));
                     break;

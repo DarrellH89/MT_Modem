@@ -508,6 +508,18 @@ namespace MT_MDM.Terminal
             return true;
         }
 
+        // The keypad ENTER key arrives as Keys.Return like the main one; Windows marks it as an
+        // extended key (bit 24 of lParam), which is the only way to tell them apart.
+        private bool _numpadEnter;
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_KEYDOWN = 0x0100, VK_RETURN = 0x0D;
+            if (m.Msg == WM_KEYDOWN)
+                _numpadEnter = (long)m.WParam == VK_RETURN && (((long)m.LParam >> 24) & 1) != 0;
+            base.WndProc(ref m);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
@@ -537,7 +549,11 @@ namespace MT_MDM.Terminal
                 e.Handled = e.SuppressKeyPress = true;
                 if (h19 == H19Key.Break) { SendBreak?.Invoke(); return; }
                 if (_screen.KeyboardDisabled) return;
-                Typed(literal ?? KeyMap.Sequence(h19, _screen.AnsiMode));
+                // cursor and edit keys are keypad keys on the H19, so they follow the keypad mode:
+                // unshifted Left sends "4", shifted (or after ESC t) it sends ESC D
+                char padKey = literal == null ? H19Keys.KeypadKeyFor(h19) : '\0';
+                if (padKey != '\0') Typed(H19Keys.Keypad(padKey, (k & Keys.Shift) != 0, _screen));
+                else Typed(literal ?? H19Keys.Sequence(h19, _screen));
                 return;
             }
 
@@ -547,10 +563,20 @@ namespace MT_MDM.Terminal
                 return;
             }
 
-            if ((k & Keys.Modifiers) == 0)
+            // H19 keypad: digits, '.', and ENTER follow the keypad modes (ESC t, ESC =)
+            if ((k & (Keys.Control | Keys.Alt)) == 0)
             {
-                var kp = KeyMap.Keypad(k, _screen);
-                if (kp != null) { e.Handled = e.SuppressKeyPress = true; Typed(kp); return; }
+                Keys code = k & Keys.KeyCode;
+                char pad = '\0';
+                if (code >= Keys.NumPad0 && code <= Keys.NumPad9) pad = (char)('0' + (code - Keys.NumPad0));
+                else if (code == Keys.Decimal) pad = '.';
+                else if (code == Keys.Return && _numpadEnter) pad = '\r';
+                if (pad != '\0')
+                {
+                    e.Handled = e.SuppressKeyPress = true;
+                    Typed(H19Keys.Keypad(pad, (k & Keys.Shift) != 0, _screen));
+                    return;
+                }
             }
 
             if (k == Keys.Back && BackspaceSendsDel) { e.Handled = e.SuppressKeyPress = true; Typed(new byte[] { 0x7F }); return; }

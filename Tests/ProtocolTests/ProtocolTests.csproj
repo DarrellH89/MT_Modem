@@ -12,5 +12,6 @@
     <Compile Include="..\..\Transfer\XYModem.cs" Link="Src\XYModem.cs" />
     <Compile Include="..\..\Transfer\ZModem.cs" Link="Src\ZModem.cs" />
     <Compile Include="..\..\Terminal\H19Screen.cs" Link="Src\H19Screen.cs" />
+    <Compile Include="..\..\Terminal\H19Keys.cs" Link="Src\H19Keys.cs" />
   </ItemGroup>
 </Project>
