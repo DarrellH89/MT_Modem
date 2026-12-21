@@ -28,6 +28,9 @@ namespace MT_MDM.Terminal
         private const float CellW = 8 * Dot, CellH = 10 * Dot;
         private const float FontLsb = 200f / 2048f;       // left bearing of the glyphs, used without the ROM
 
+        // Characters whose Heathkit19.ttf outline differs from the H19 ROM; these are drawn from the ROM dots.
+        private const string RomOnly = "BCGJMa8";
+
         private static FontFamily _family;
         private static bool _loadTried;
         private static IntPtr _fontMem;                    // must stay allocated while the font is used
@@ -100,7 +103,7 @@ namespace MT_MDM.Terminal
                     var mask = new byte[w * h];
                     _masks[i] = mask;
                     if (i == 0x20) continue;
-                    if (i == 0x7F)
+                    if (i == 0x7F || (rom != null && RomOnly.IndexOf((char)i) >= 0))
                     {
                         if (rom != null) FromRom(rom, i, mask);
                         continue;
@@ -160,13 +163,33 @@ namespace MT_MDM.Terminal
             return -1;
         }
 
+        /// <summary>
+        /// Scales a ROM glyph to the cell, each dot a solid square, with partly covered pixels shaded
+        /// by how much of them is covered so every dot comes out the same size, like the font's glyphs.
+        /// </summary>
         private void FromRom(H19Font rom, int index, byte[] mask)
         {
+            float dx = (float)H19Font.GlyphWidth / Width, dy = (float)H19Font.GlyphHeight / Height;
             for (int y = 0; y < Height; y++)
             {
-                int bits = rom.Row(index, y * H19Font.GlyphHeight / Height);
+                float y0 = y * dy, y1 = y0 + dy;
                 for (int x = 0; x < Width; x++)
-                    if ((bits & (0x80 >> (x * H19Font.GlyphWidth / Width))) != 0) mask[y * Width + x] = 255;
+                {
+                    float x0 = x * dx, x1 = x0 + dx, area = 0f;
+                    for (int r = (int)y0; r < H19Font.GlyphHeight && r < y1; r++)
+                    {
+                        float hy = Math.Min(y1, r + 1) - Math.Max(y0, r);
+                        if (hy <= 0) continue;
+                        int bits = rom.Row(index, r);
+                        for (int c = (int)x0; c < H19Font.GlyphWidth && c < x1; c++)
+                        {
+                            if ((bits & (0x80 >> c)) == 0) continue;
+                            float wx = Math.Min(x1, c + 1) - Math.Max(x0, c);
+                            if (wx > 0) area += wx * hy;
+                        }
+                    }
+                    mask[y * Width + x] = (byte)Math.Min(255, (int)Math.Round(area / (dx * dy) * 255));
+                }
             }
         }
 
