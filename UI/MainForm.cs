@@ -150,7 +150,8 @@ namespace MT_MDM.UI
                 Item("&Reload key map", () => _view.KeyMap = LoadKeyMap(true)),
                 new ToolStripSeparator(),
                 Item("&About MT Modem", () => MessageBox.Show(this,
-                    "MT Modem - Heathkit H19 terminal emulator\n\nMicronics Technology\n\n" +
+                    "MT Modem - Heathkit H19 terminal emulator\nVersion " + Application.ProductVersion +
+                    "\n\nMicronics Technology\n\n" +
                     "XMODEM, XMODEM-1K, YMODEM and ZMODEM file transfers.", "About", MessageBoxButtons.OK, MessageBoxIcon.Information)),
             });
 
